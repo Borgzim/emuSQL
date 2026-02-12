@@ -1,0 +1,1823 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SQL Playground</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/sql-wasm.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-primary: #0a0e17;
+    --bg-secondary: #111827;
+    --bg-tertiary: #1a2233;
+    --bg-editor: #0d1220;
+    --border: #1e2d44;
+    --border-focus: #3b82f6;
+    --text-primary: #e2e8f0;
+    --text-secondary: #8892a8;
+    --text-muted: #4a5568;
+    --accent: #3b82f6;
+    --accent-glow: rgba(59, 130, 246, 0.15);
+    --success: #10b981;
+    --success-bg: rgba(16, 185, 129, 0.08);
+    --error: #ef4444;
+    --error-bg: rgba(239, 68, 68, 0.08);
+    --warning: #f59e0b;
+    --tag-pk: #818cf8;
+    --tag-fk: #f472b6;
+    --tag-nn: #fbbf24;
+    --tag-uq: #34d399;
+    --tag-type: #64748b;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Subtle grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(59, 130, 246, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(59, 130, 246, 0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-icon {
+    width: 36px;
+    height: 36px;
+    background: linear-gradient(135deg, var(--accent), #818cf8);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    font-size: 14px;
+    color: white;
+    letter-spacing: -0.5px;
+  }
+
+  .logo h1 {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+  }
+
+  .logo h1 span {
+    color: var(--text-muted);
+    font-weight: 400;
+    margin-left: 6px;
+    font-size: 13px;
+  }
+
+  .header-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .btn {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btn:hover {
+    border-color: var(--text-muted);
+    color: var(--text-primary);
+    background: var(--bg-tertiary);
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: white;
+  }
+
+  .btn-primary:hover {
+    background: #2563eb;
+    border-color: #2563eb;
+    box-shadow: 0 0 20px var(--accent-glow);
+  }
+
+  .btn-danger {
+    color: var(--error);
+  }
+
+  .btn-danger:hover {
+    background: var(--error-bg);
+    border-color: var(--error);
+  }
+
+  .kbd {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.08);
+    color: var(--text-muted);
+  }
+
+  /* Main layout */
+  .main {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* Panels */
+  .panel {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .panel-title {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--text-muted);
+  }
+
+  .panel-body {
+    flex: 1;
+    overflow: auto;
+    min-height: 0;
+  }
+
+  /* Editor */
+  .editor-wrap {
+    position: relative;
+    height: 100%;
+  }
+
+  #sql-editor {
+    width: 100%;
+    height: 100%;
+    min-height: 300px;
+    background: var(--bg-editor);
+    color: var(--text-primary);
+    border: none;
+    padding: 16px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13.5px;
+    line-height: 1.7;
+    resize: none;
+    outline: none;
+    tab-size: 2;
+  }
+
+  #sql-editor::placeholder {
+    color: var(--text-muted);
+  }
+
+  #sql-editor::selection {
+    background: rgba(59, 130, 246, 0.3);
+  }
+
+  /* Results */
+  .results-area {
+    padding: 0;
+  }
+
+  /* Status bar */
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--success);
+    box-shadow: 0 0 6px rgba(16, 185, 129, 0.4);
+  }
+
+  .status-dot.error { background: var(--error); box-shadow: 0 0 6px rgba(239, 68, 68, 0.4); }
+
+  .status-text {
+    font-size: 12px;
+    color: var(--text-secondary);
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* Message boxes */
+  .msg {
+    padding: 14px 18px;
+    margin: 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.6;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .msg-icon {
+    font-size: 16px;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .msg.success {
+    background: var(--success-bg);
+    border: 1px solid rgba(16, 185, 129, 0.2);
+    color: var(--success);
+  }
+
+  .msg.error {
+    background: var(--error-bg);
+    border: 1px solid rgba(239, 68, 68, 0.2);
+    color: var(--error);
+    font-size: 12.5px;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .error-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+  }
+
+  .error-reason {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    color: #fca5a5;
+    line-height: 1.5;
+  }
+
+  .error-source {
+    background: rgba(0,0,0,0.25);
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    line-height: 1.6;
+    color: #f87171;
+    white-space: pre-wrap;
+    word-break: break-word;
+    border-left: 3px solid var(--error);
+  }
+
+  .error-hint {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px;
+    color: var(--text-muted);
+    line-height: 1.5;
+    padding-top: 2px;
+  }
+
+  .error-actions {
+    display: flex;
+    gap: 8px;
+    padding-top: 4px;
+  }
+
+  .btn-fix {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 6px;
+    border: 1px solid rgba(129, 140, 248, 0.3);
+    background: rgba(129, 140, 248, 0.1);
+    color: #a5b4fc;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btn-fix:hover {
+    background: rgba(129, 140, 248, 0.2);
+    border-color: rgba(129, 140, 248, 0.5);
+    color: #c7d2fe;
+  }
+
+  .btn-fix:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .btn-fix .spinner {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border: 2px solid rgba(165, 180, 252, 0.3);
+    border-top-color: #a5b4fc;
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  /* Correction block */
+  .correction-block {
+    margin: 0 12px 12px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(129, 140, 248, 0.2);
+    background: rgba(129, 140, 248, 0.04);
+    overflow: hidden;
+    animation: fadeIn 0.3s ease;
+  }
+
+  .correction-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: rgba(129, 140, 248, 0.08);
+    border-bottom: 1px solid rgba(129, 140, 248, 0.12);
+  }
+
+  .correction-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #a5b4fc;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .correction-actions {
+    display: flex;
+    gap: 6px;
+  }
+
+  .btn-apply {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 12px;
+    border-radius: 5px;
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    background: rgba(16, 185, 129, 0.12);
+    color: var(--success);
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .btn-apply:hover {
+    background: rgba(16, 185, 129, 0.22);
+    border-color: rgba(16, 185, 129, 0.5);
+  }
+
+  .btn-copy-fix {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 12px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .btn-copy-fix:hover {
+    border-color: var(--text-muted);
+    color: var(--text-primary);
+  }
+
+  .correction-code {
+    padding: 12px 14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    line-height: 1.7;
+    color: #c7d2fe;
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-x: auto;
+  }
+
+  .correction-explanation {
+    padding: 10px 14px;
+    border-top: 1px solid rgba(129, 140, 248, 0.1);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px;
+    color: var(--text-secondary);
+    line-height: 1.6;
+  }
+
+  .msg.info {
+    background: rgba(59, 130, 246, 0.06);
+    border: 1px solid rgba(59, 130, 246, 0.15);
+    color: var(--text-secondary);
+  }
+
+  /* Tables */
+  .result-section {
+    margin-bottom: 2px;
+  }
+
+  .result-section-header {
+    padding: 10px 16px;
+    background: var(--bg-tertiary);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    font-family: 'JetBrains Mono', monospace;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .result-section-header .count {
+    background: rgba(59, 130, 246, 0.12);
+    color: var(--accent);
+    padding: 1px 7px;
+    border-radius: 10px;
+    font-size: 11px;
+  }
+
+  table.result-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  table.result-table th {
+    background: var(--bg-tertiary);
+    padding: 8px 14px;
+    text-align: left;
+    font-weight: 600;
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+
+  table.result-table td {
+    padding: 7px 14px;
+    border-bottom: 1px solid rgba(30, 45, 68, 0.5);
+    color: var(--text-primary);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+  }
+
+  table.result-table tr:hover td {
+    background: rgba(59, 130, 246, 0.04);
+  }
+
+  /* Schema browser */
+  .schema-section {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .schema-table-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+
+  .schema-table-header:hover {
+    background: var(--bg-tertiary);
+  }
+
+  .schema-table-name {
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--accent);
+  }
+
+  .schema-table-meta {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .schema-columns {
+    padding: 0 16px 10px 16px;
+  }
+
+  .schema-col {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 0;
+    font-size: 12.5px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .schema-col-name {
+    color: var(--text-primary);
+    min-width: 120px;
+  }
+
+  .schema-col-type {
+    color: var(--text-muted);
+    font-size: 11px;
+  }
+
+  .tag {
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 3px;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    flex-shrink: 0;
+  }
+
+  .tag-pk { background: rgba(129, 140, 248, 0.15); color: var(--tag-pk); }
+  .tag-fk { background: rgba(244, 114, 182, 0.15); color: var(--tag-fk); }
+  .tag-nn { background: rgba(251, 191, 36, 0.12); color: var(--tag-nn); }
+  .tag-uq { background: rgba(52, 211, 153, 0.12); color: var(--tag-uq); }
+  .tag-ai { background: rgba(59, 130, 246, 0.12); color: var(--accent); }
+  .tag-df { background: rgba(100, 116, 139, 0.15); color: var(--tag-type); }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    gap: 0;
+  }
+
+  .tab {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 8px 14px;
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s;
+  }
+
+  .tab:hover { color: var(--text-secondary); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* Empty state */
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 60px 20px;
+    color: var(--text-muted);
+    text-align: center;
+  }
+
+  .empty-state-icon {
+    font-size: 32px;
+    margin-bottom: 12px;
+    opacity: 0.4;
+  }
+
+  .empty-state p {
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  /* FK reference detail */
+  .fk-ref {
+    font-size: 10px;
+    color: var(--tag-fk);
+    opacity: 0.8;
+  }
+
+  /* Constraint section */
+  .constraint-item {
+    padding: 6px 16px;
+    font-size: 12px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .constraint-item .tag {
+    min-width: 28px;
+    text-align: center;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .main { grid-template-columns: 1fr; }
+  }
+
+  /* Fade in animation */
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .fade-in {
+    animation: fadeIn 0.2s ease;
+  }
+
+  .examples-bar {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .example-chip {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .example-chip:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-glow);
+  }
+
+  /* T-SQL conversion notice */
+  .tsql-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 5px;
+    background: rgba(251, 191, 36, 0.1);
+    border: 1px solid rgba(251, 191, 36, 0.2);
+    color: var(--warning);
+    flex-shrink: 0;
+  }
+
+  .msg.conversion {
+    background: rgba(251, 191, 36, 0.06);
+    border: 1px solid rgba(251, 191, 36, 0.15);
+    color: var(--text-secondary);
+    font-size: 12px;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .conversion-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+    font-size: 12px;
+    color: var(--warning);
+  }
+
+  .conversion-list {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11.5px;
+    color: var(--text-muted);
+    padding-left: 4px;
+    line-height: 1.7;
+  }
+
+  .conversion-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .conversion-arrow {
+    color: var(--warning);
+    font-size: 10px;
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <div class="logo">
+      <div class="logo-icon">SQL</div>
+      <h1>SQL Playground <span>Mode T-SQL → SQLite</span></h1>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-danger" onclick="resetDB()" title="Réinitialiser la base de données">↺ Reset DB</button>
+      <button class="btn" onclick="clearEditor()">Effacer</button>
+      <button class="btn btn-primary" onclick="executeSQL()">▶ Exécuter <span class="kbd">Ctrl+↵</span></button>
+    </div>
+  </header>
+
+  <div style="margin-bottom: 12px;">
+    <div class="examples-bar">
+      <span style="font-size:11px;color:var(--text-muted);padding:4px 0;">Exemples :</span>
+      <button class="example-chip" onclick="loadExample('create')">CREATE TABLE</button>
+      <button class="example-chip" onclick="loadExample('insert')">INSERT</button>
+      <button class="example-chip" onclick="loadExample('select')">SELECT + JOIN</button>
+      <button class="example-chip" onclick="loadExample('full')">Démo complète</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <!-- Left: Editor -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">Éditeur SQL <span class="tsql-badge">T-SQL</span></span>
+        <span style="font-size:11px;color:var(--text-muted);">Plusieurs requêtes séparées par <code style="color:var(--accent);">;</code></span>
+      </div>
+      <div class="panel-body">
+        <div class="editor-wrap">
+          <textarea id="sql-editor" placeholder="-- Écrivez votre T-SQL ici — il sera converti automatiquement
+-- Syntaxe supportée :
+--   nvarchar, datetime, IDENTITY, GETDATE()
+--   SELECT TOP N, ISNULL(), LEN(), N'string'
+--   Colonnes et FK en ordre mixte dans CREATE TABLE
+" spellcheck="false"></textarea>
+        </div>
+      </div>
+      <div class="status-bar">
+        <div class="status-dot" id="status-dot"></div>
+        <span class="status-text" id="status-text">Prêt — base de données vide</span>
+      </div>
+    </div>
+
+    <!-- Right: Results -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="tabs">
+          <button class="tab active" data-tab="results" onclick="switchTab('results')">Résultats</button>
+          <button class="tab" data-tab="schema" onclick="switchTab('schema')">Schéma</button>
+        </div>
+      </div>
+      <div class="panel-body results-area" id="output">
+        <div class="empty-state">
+          <div class="empty-state-icon">⌘</div>
+          <p>Écrivez du SQL et cliquez <strong>Exécuter</strong><br>pour voir les résultats ici.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let db = null;
+let currentTab = 'results';
+
+// Init sql.js
+async function initDB() {
+  const SQL = await initSqlJs({
+    locateFile: file => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/${file}`
+  });
+  db = new SQL.Database();
+  updateStatus('Prêt — mode T-SQL activé', false);
+}
+
+initDB();
+
+// Tab switching
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+  if (tab === 'schema') showSchema();
+}
+
+// =============================================
+// T-SQL → SQLite Transpiler
+// =============================================
+function tsqlToSqlite(sql) {
+  const conversions = [];
+
+  // Remove GO statements
+  if (/\bGO\b/gi.test(sql)) {
+    sql = sql.replace(/^\s*GO\s*$/gim, '');
+    conversions.push('GO → supprimé');
+  }
+
+  // Remove SET NOCOUNT ON/OFF
+  if (/SET\s+NOCOUNT\s+(ON|OFF)/gi.test(sql)) {
+    sql = sql.replace(/SET\s+NOCOUNT\s+(ON|OFF)\s*;?/gi, '');
+    conversions.push('SET NOCOUNT → supprimé');
+  }
+
+  // Remove USE [database]
+  if (/\bUSE\s+/gi.test(sql)) {
+    sql = sql.replace(/\bUSE\s+[\[\]"']?\w+[\[\]"']?\s*;?/gi, '');
+    conversions.push('USE [db] → supprimé');
+  }
+
+  // Square brackets [name] → "name" or just name
+  if (/\[[\w\s]+\]/g.test(sql)) {
+    sql = sql.replace(/\[([\w\s]+)\]/g, '$1');
+    conversions.push('[brackets] → supprimés');
+  }
+
+  // IDENTITY(1,1) → handled later with AUTOINCREMENT
+  if (/\bIDENTITY\s*\(\s*\d+\s*,\s*\d+\s*\)/gi.test(sql)) {
+    sql = sql.replace(/\bint\s+IDENTITY\s*\(\s*\d+\s*,\s*\d+\s*\)/gi, 'INTEGER');
+    sql = sql.replace(/\bINTEGER\s+IDENTITY\s*\(\s*\d+\s*,\s*\d+\s*\)/gi, 'INTEGER');
+    sql = sql.replace(/\bIDENTITY\s*\(\s*\d+\s*,\s*\d+\s*\)/gi, '');
+    conversions.push('IDENTITY(1,1) → AUTOINCREMENT (implicite via INTEGER PRIMARY KEY)');
+  }
+
+  // Data types: nvarchar, varchar, nchar, char, ntext → TEXT
+  if (/\b(n?varchar|n?char|ntext)\s*(\(\s*(\d+|max)\s*\))?/gi.test(sql)) {
+    sql = sql.replace(/\b(n?varchar|n?char|ntext)\s*(\(\s*(\d+|max)\s*\))?/gi, 'TEXT');
+    conversions.push('nvarchar/varchar/nchar → TEXT');
+  }
+
+  // datetime, datetime2, smalldatetime, date, time → TEXT
+  if (/\b(datetime2?|smalldatetime|datetimeoffset)\s*(\(\s*\d+\s*\))?/gi.test(sql)) {
+    sql = sql.replace(/\b(datetime2?|smalldatetime|datetimeoffset)\s*(\(\s*\d+\s*\))?/gi, 'TEXT');
+    conversions.push('datetime/datetime2 → TEXT');
+  }
+
+  // money, smallmoney, decimal, numeric → REAL
+  if (/\b(money|smallmoney)\b/gi.test(sql)) {
+    sql = sql.replace(/\b(money|smallmoney)\b/gi, 'REAL');
+    conversions.push('money/smallmoney → REAL');
+  }
+  if (/\b(decimal|numeric)\s*\(\s*\d+\s*(,\s*\d+\s*)?\)/gi.test(sql)) {
+    sql = sql.replace(/\b(decimal|numeric)\s*\(\s*\d+\s*(,\s*\d+\s*)?\)/gi, 'REAL');
+    conversions.push('decimal/numeric → REAL');
+  }
+
+  // bit → INTEGER
+  if (/\bbit\b/gi.test(sql)) {
+    sql = sql.replace(/\bbit\b/gi, 'INTEGER');
+    conversions.push('bit → INTEGER');
+  }
+
+  // bigint, smallint, tinyint → INTEGER
+  if (/\b(bigint|smallint|tinyint)\b/gi.test(sql)) {
+    sql = sql.replace(/\b(bigint|smallint|tinyint)\b/gi, 'INTEGER');
+    conversions.push('bigint/smallint/tinyint → INTEGER');
+  }
+
+  // float(n) → REAL
+  if (/\bfloat\s*(\(\s*\d+\s*\))?/gi.test(sql)) {
+    sql = sql.replace(/\bfloat\s*(\(\s*\d+\s*\))?/gi, 'REAL');
+    conversions.push('float → REAL');
+  }
+
+  // uniqueidentifier → TEXT
+  if (/\buniqueidentifier\b/gi.test(sql)) {
+    sql = sql.replace(/\buniqueidentifier\b/gi, 'TEXT');
+    conversions.push('uniqueidentifier → TEXT');
+  }
+
+  // image, varbinary → BLOB
+  if (/\b(image|varbinary)\s*(\(\s*(\d+|max)\s*\))?/gi.test(sql)) {
+    sql = sql.replace(/\b(image|varbinary)\s*(\(\s*(\d+|max)\s*\))?/gi, 'BLOB');
+    conversions.push('image/varbinary → BLOB');
+  }
+
+  // GETDATE() → datetime('now')
+  if (/\bGETDATE\s*\(\s*\)/gi.test(sql)) {
+    sql = sql.replace(/\bGETDATE\s*\(\s*\)/gi, "datetime('now')");
+    conversions.push("GETDATE() → datetime('now')");
+  }
+
+  // GETUTCDATE() → datetime('now')
+  if (/\bGETUTCDATE\s*\(\s*\)/gi.test(sql)) {
+    sql = sql.replace(/\bGETUTCDATE\s*\(\s*\)/gi, "datetime('now')");
+    conversions.push("GETUTCDATE() → datetime('now')");
+  }
+
+  // SYSDATETIME() → datetime('now')
+  if (/\bSYSDATETIME\s*\(\s*\)/gi.test(sql)) {
+    sql = sql.replace(/\bSYSDATETIME\s*\(\s*\)/gi, "datetime('now')");
+    conversions.push("SYSDATETIME() → datetime('now')");
+  }
+
+  // LEN() → LENGTH()
+  if (/\bLEN\s*\(/gi.test(sql)) {
+    sql = sql.replace(/\bLEN\s*\(/gi, 'LENGTH(');
+    conversions.push('LEN() → LENGTH()');
+  }
+
+  // ISNULL() → IFNULL()
+  if (/\bISNULL\s*\(/gi.test(sql)) {
+    sql = sql.replace(/\bISNULL\s*\(/gi, 'IFNULL(');
+    conversions.push('ISNULL() → IFNULL()');
+  }
+
+  // CHARINDEX(a, b) → INSTR(b, a)
+  if (/\bCHARINDEX\s*\(/gi.test(sql)) {
+    sql = sql.replace(/\bCHARINDEX\s*\(\s*([^,]+),\s*([^)]+)\)/gi, 'INSTR($2, $1)');
+    conversions.push('CHARINDEX() → INSTR()');
+  }
+
+  // NEWID() → lower(hex(randomblob(16)))
+  if (/\bNEWID\s*\(\s*\)/gi.test(sql)) {
+    sql = sql.replace(/\bNEWID\s*\(\s*\)/gi, "lower(hex(randomblob(16)))");
+    conversions.push('NEWID() → randomblob');
+  }
+
+  // SELECT TOP N → SELECT ... LIMIT N
+  if (/\bSELECT\s+TOP\s+\d+/gi.test(sql)) {
+    sql = sql.replace(/\bSELECT\s+TOP\s+(\d+)\b/gi, (match, n) => `SELECT /*TOP ${n}*/ `);
+    // We'll add LIMIT at the end of these statements later
+    const topMatches = sql.match(/\/\*TOP\s+(\d+)\*\//g);
+    if (topMatches) {
+      for (const tm of topMatches) {
+        const n = tm.match(/\d+/)[0];
+        // Find the statement containing this marker and add LIMIT
+        sql = sql.replace(tm, '');
+      }
+    }
+    // Simpler approach: handle in statement splitting
+    conversions.push('TOP N → LIMIT N');
+  }
+
+  // DATEDIFF, DATEADD — basic notice (can't fully convert)
+  if (/\bDATEDIFF\s*\(/gi.test(sql)) {
+    conversions.push('⚠ DATEDIFF() — conversion partielle, vérifiez le résultat');
+  }
+  if (/\bDATEADD\s*\(/gi.test(sql)) {
+    conversions.push('⚠ DATEADD() — conversion partielle, vérifiez le résultat');
+  }
+
+  // CAST(x AS nvarchar...) → CAST(x AS TEXT)
+  sql = sql.replace(/CAST\s*\(([^)]+)\s+AS\s+(n?varchar|n?char)\s*(\(\s*(\d+|max)\s*\))?\s*\)/gi, 'CAST($1 AS TEXT)');
+
+  // CONVERT() → CAST() basic conversion
+  if (/\bCONVERT\s*\(/gi.test(sql)) {
+    sql = sql.replace(/\bCONVERT\s*\(\s*([\w()]+)\s*,\s*([^,)]+)\s*(,\s*\d+\s*)?\)/gi, 'CAST($2 AS $1)');
+    conversions.push('CONVERT() → CAST()');
+  }
+
+  // String concatenation: + → || (only between string expressions — heuristic)
+  // This is tricky, we do a simple approach for quoted strings
+  if (/'\s*\+\s*'/.test(sql) || /'\s*\+\s*\w/.test(sql) || /\w\s*\+\s*'/.test(sql)) {
+    sql = sql.replace(/(\w|\))\s*\+\s*(?=')/g, "$1 || ");
+    sql = sql.replace(/(')\s*\+\s*/g, "$1 || ");
+    conversions.push("Concaténation + → ||");
+  }
+
+  // Reorder columns and constraints in CREATE TABLE (T-SQL allows mixed, SQLite doesn't)
+  sql = reorderCreateTableConstraints(sql);
+
+  // Remove N'string' prefix → 'string'
+  if (/N'/g.test(sql)) {
+    sql = sql.replace(/N'/g, "'");
+    conversions.push("N'string' → 'string'");
+  }
+
+  // WITH (NOLOCK) and other table hints
+  if (/WITH\s*\(\s*NOLOCK\s*\)/gi.test(sql)) {
+    sql = sql.replace(/\s*WITH\s*\(\s*NOLOCK\s*\)/gi, '');
+    conversions.push('WITH (NOLOCK) → supprimé');
+  }
+
+  // CLUSTERED / NONCLUSTERED
+  if (/\b(NON)?CLUSTERED\b/gi.test(sql)) {
+    sql = sql.replace(/\s*\b(NON)?CLUSTERED\b/gi, '');
+    conversions.push('CLUSTERED/NONCLUSTERED → supprimé');
+  }
+
+  // ASC in PRIMARY KEY / index (SQLite default)
+  if (/\bPRIMARY\s+KEY[^)]*\bASC\b/gi.test(sql)) {
+    sql = sql.replace(/(\bPRIMARY\s+KEY[^)]*)\bASC\b/gi, '$1');
+    conversions.push('ASC (dans PK) → supprimé (défaut)');
+  }
+
+  // Clean up extra whitespace
+  sql = sql.replace(/\n{3,}/g, '\n\n').trim();
+
+  return { sql, conversions };
+}
+
+// Reorder CREATE TABLE: put all columns first, then all constraints
+function reorderCreateTableConstraints(sql) {
+  // Find each CREATE TABLE statement and reorder its body
+  const regex = /CREATE\s+TABLE\s+/gi;
+  let match;
+  let result = sql;
+
+  // Collect all CREATE TABLE positions
+  const createPositions = [];
+  while ((match = regex.exec(sql)) !== null) {
+    createPositions.push(match.index);
+  }
+
+  // Process in reverse order so indices stay valid
+  for (let p = createPositions.length - 1; p >= 0; p--) {
+    const startIdx = createPositions[p];
+    // Find the table name and opening paren
+    const afterCreate = sql.substring(startIdx);
+    const parenOpen = afterCreate.indexOf('(');
+    if (parenOpen === -1) continue;
+
+    const tablePart = afterCreate.substring(0, parenOpen);
+
+    // Find matching closing paren
+    let depth = 0;
+    let parenClose = -1;
+    for (let i = parenOpen; i < afterCreate.length; i++) {
+      if (afterCreate[i] === '(') depth++;
+      else if (afterCreate[i] === ')') {
+        depth--;
+        if (depth === 0) {
+          parenClose = i;
+          break;
+        }
+      }
+    }
+    if (parenClose === -1) continue;
+
+    const body = afterCreate.substring(parenOpen + 1, parenClose);
+    const trailing = afterCreate.substring(parenClose + 1).match(/^(\s*;?)/)?.[0] || '';
+
+    // Split and classify
+    const items = splitCreateTableBody(body);
+    const columns = [];
+    const constraints = [];
+
+    for (const item of items) {
+      const trimmed = item.trim();
+      if (!trimmed) continue;
+
+      // Detect standalone table-level constraints (starts with CONSTRAINT, PRIMARY KEY, etc.)
+      if (/^\s*(CONSTRAINT\s+|PRIMARY\s+KEY\s*\(|FOREIGN\s+KEY\s*\(|UNIQUE\s*\(|CHECK\s*\()/i.test(trimmed)) {
+        constraints.push(trimmed);
+      }
+      // Detect T-SQL inline constraints: "col_name type NOT NULL CONSTRAINT fk_name FOREIGN KEY(...) REFERENCES ..."
+      else if (/\bCONSTRAINT\s+\w+\s+FOREIGN\s+KEY/i.test(trimmed)) {
+        // Split the column definition from the inline constraint
+        const inlineMatch = trimmed.match(/^(.*?\bnot\s+null\b)\s+(CONSTRAINT\s+.*)$/is)
+          || trimmed.match(/^(.*?\bnull\b)\s+(CONSTRAINT\s+.*)$/is)
+          || trimmed.match(/^(.*?)\s+(CONSTRAINT\s+\w+\s+FOREIGN\s+KEY.*)$/is);
+        if (inlineMatch) {
+          columns.push(inlineMatch[1].trim());
+          constraints.push(inlineMatch[2].trim());
+        } else {
+          columns.push(trimmed);
+        }
+      }
+      // Detect inline FK without CONSTRAINT keyword: "col_name type NOT NULL FOREIGN KEY(...) REFERENCES ..."
+      else if (/\bFOREIGN\s+KEY\s*\(/i.test(trimmed) && !/^\s*FOREIGN/i.test(trimmed)) {
+        const inlineMatch = trimmed.match(/^(.*?\bnot\s+null\b)\s+(FOREIGN\s+KEY.*)$/is)
+          || trimmed.match(/^(.*?\bnull\b)\s+(FOREIGN\s+KEY.*)$/is)
+          || trimmed.match(/^(.*?)\s+(FOREIGN\s+KEY\s*\(.*)$/is);
+        if (inlineMatch) {
+          columns.push(inlineMatch[1].trim());
+          constraints.push(inlineMatch[2].trim());
+        } else {
+          columns.push(trimmed);
+        }
+      }
+      else {
+        columns.push(trimmed);
+      }
+    }
+
+    // Only rewrite if there's something to reorder
+    if (constraints.length > 0 && columns.length > 0) {
+      const reordered = [...columns, ...constraints].join(',\n');
+      const newStatement = `${tablePart}(\n${reordered}\n)${trailing}`;
+      result = result.substring(0, startIdx) + newStatement + result.substring(startIdx + parenClose + 1 + trailing.length);
+    }
+  }
+
+  return result;
+}
+
+// Split CREATE TABLE body by commas, respecting parentheses depth
+function splitCreateTableBody(body) {
+  const items = [];
+  let current = '';
+  let depth = 0;
+
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i];
+    if (ch === '(') depth++;
+    else if (ch === ')') depth--;
+
+    if (ch === ',' && depth === 0) {
+      items.push(current);
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  if (current.trim()) items.push(current);
+  return items;
+}
+
+// Handle SELECT TOP N → LIMIT N per-statement
+function convertTopToLimit(stmt) {
+  const topMatch = stmt.match(/\bSELECT\s+TOP\s+(\d+)\b/i);
+  if (topMatch) {
+    const n = topMatch[1];
+    stmt = stmt.replace(/\bSELECT\s+TOP\s+\d+\b/i, 'SELECT');
+    // Add LIMIT at the end if not already present
+    if (!/\bLIMIT\s+\d+/i.test(stmt)) {
+      stmt = stmt.trimEnd() + ` LIMIT ${n}`;
+    }
+  }
+  return stmt;
+}
+
+// Execute SQL
+function executeSQL() {
+  let sql = document.getElementById('sql-editor').value.trim();
+  if (!sql) return;
+  if (!db) { showError("Base de données non initialisée."); return; }
+
+  window._lastExecutedSQL = sql;
+
+  // Transpile T-SQL → SQLite
+  const transpiled = tsqlToSqlite(sql);
+  sql = transpiled.sql;
+
+  const output = document.getElementById('output');
+  output.innerHTML = '';
+  currentTab = 'results';
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === 'results'));
+
+  // Show conversion notice if any transformations were made
+  if (transpiled.conversions.length > 0) {
+    let convHtml = `<div class="msg conversion fade-in">`;
+    convHtml += `<div class="conversion-header">⚡ Conversions T-SQL → SQLite appliquées</div>`;
+    convHtml += `<div class="conversion-list">`;
+    for (const c of transpiled.conversions) {
+      convHtml += `<div class="conversion-item"><span class="conversion-arrow">→</span> ${escapeHtml(c)}</div>`;
+    }
+    convHtml += `</div></div>`;
+    output.innerHTML += convHtml;
+  }
+
+  // Split by ; but also handle T-SQL without semicolons between statements
+  let sqlToSplit = sql;
+  // Add semicolons before CREATE/INSERT/UPDATE/DELETE/SELECT/ALTER/DROP that aren't at the start
+  sqlToSplit = sqlToSplit.replace(/\)\s*\n\s*(CREATE|INSERT|UPDATE|DELETE|SELECT|ALTER|DROP)\b/gi, ');\n$1');
+  const statements = sqlToSplit.split(';').map(s => s.trim()).filter(s => s.length > 0 && !/^--/.test(s));
+  let hasError = false;
+  let successCount = 0;
+
+  for (let i = 0; i < statements.length; i++) {
+    const stmt = convertTopToLimit(statements[i]);
+    try {
+      const results = db.exec(stmt);
+      successCount++;
+
+      if (results.length > 0) {
+        for (const res of results) {
+          output.innerHTML += renderTable(res.columns, res.values, stmt);
+        }
+      } else {
+        const upper = stmt.toUpperCase();
+        let action = 'Requête exécutée avec succès';
+        if (upper.startsWith('CREATE TABLE')) {
+          const match = stmt.match(/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?[`"']?(\w+)[`"']?/i);
+          action = `Table <strong>${match ? match[1] : ''}</strong> créée avec succès`;
+        } else if (upper.startsWith('INSERT')) {
+          const changes = db.getRowsModified();
+          action = `${changes} ligne(s) insérée(s)`;
+        } else if (upper.startsWith('DROP')) {
+          action = 'Table supprimée';
+        } else if (upper.startsWith('ALTER')) {
+          action = 'Table modifiée';
+        } else if (upper.startsWith('UPDATE')) {
+          const changes = db.getRowsModified();
+          action = `${changes} ligne(s) modifiée(s)`;
+        } else if (upper.startsWith('DELETE')) {
+          const changes = db.getRowsModified();
+          action = `${changes} ligne(s) supprimée(s)`;
+        }
+        output.innerHTML += `<div class="msg success fade-in"><span class="msg-icon">✓</span><span>${action}</span></div>`;
+      }
+    } catch (e) {
+      hasError = true;
+      output.innerHTML += renderError(e.message, stmt, i + 1, statements.length);
+    }
+  }
+
+  const tables = getTableList();
+  updateStatus(
+    hasError
+      ? `Erreur — ${successCount} réussie(s), ${tables.length} table(s)`
+      : `${successCount} requête(s) exécutée(s) — ${tables.length} table(s) en mémoire`,
+    hasError
+  );
+}
+
+// Render result table
+function renderTable(columns, values, stmt) {
+  const match = stmt.match(/FROM\s+[`"']?(\w+)[`"']?/i);
+  const tableName = match ? match[1] : 'Résultat';
+
+  let html = `<div class="result-section fade-in">`;
+  html += `<div class="result-section-header">${escapeHtml(tableName)} <span class="count">${values.length} ligne(s)</span></div>`;
+  html += `<table class="result-table"><thead><tr>`;
+  for (const col of columns) {
+    html += `<th>${escapeHtml(col)}</th>`;
+  }
+  html += `</tr></thead><tbody>`;
+  for (const row of values) {
+    html += `<tr>`;
+    for (const val of row) {
+      html += `<td>${val === null ? '<span style="color:var(--text-muted);font-style:italic">NULL</span>' : escapeHtml(String(val))}</td>`;
+    }
+    html += `</tr>`;
+  }
+  html += `</tbody></table></div>`;
+  return html;
+}
+
+// Schema viewer
+function showSchema() {
+  const output = document.getElementById('output');
+  const tables = getTableList();
+
+  if (tables.length === 0) {
+    output.innerHTML = `<div class="empty-state"><div class="empty-state-icon">◇</div><p>Aucune table.<br>Créez des tables pour voir le schéma.</p></div>`;
+    return;
+  }
+
+  let html = '';
+  for (const table of tables) {
+    const info = getTableInfo(table);
+    const fks = getForeignKeys(table);
+    const indexes = getIndexes(table);
+
+    html += `<div class="schema-section fade-in">`;
+    html += `<div class="schema-table-header">
+      <span class="schema-table-name">${escapeHtml(table)}</span>
+      <span class="schema-table-meta">${info.length} colonnes</span>
+    </div>`;
+    html += `<div class="schema-columns">`;
+
+    for (const col of info) {
+      const isPK = col.pk > 0;
+      const isNN = col.notnull === 1;
+      const fk = fks.find(f => f.from === col.name);
+      const idx = indexes.find(i => i.columns.includes(col.name) && i.unique);
+      const isAutoInc = isPK && col.type.toUpperCase().includes('INTEGER');
+
+      html += `<div class="schema-col">`;
+      html += `<span class="schema-col-name">${escapeHtml(col.name)}</span>`;
+      html += `<span class="schema-col-type">${escapeHtml(col.type || 'ANY')}</span>`;
+      if (isPK) html += `<span class="tag tag-pk">PK</span>`;
+      if (isAutoInc && isPK) html += `<span class="tag tag-ai">AUTO</span>`;
+      if (fk) html += `<span class="tag tag-fk">FK</span>`;
+      if (isNN && !isPK) html += `<span class="tag tag-nn">NN</span>`;
+      if (idx && !isPK) html += `<span class="tag tag-uq">UQ</span>`;
+      if (col.dflt_value !== null) html += `<span class="tag tag-df">= ${escapeHtml(col.dflt_value)}</span>`;
+      if (fk) html += `<span class="fk-ref">→ ${escapeHtml(fk.table)}.${escapeHtml(fk.to)}</span>`;
+      html += `</div>`;
+    }
+
+    html += `</div></div>`;
+  }
+
+  output.innerHTML = html;
+}
+
+function getTableList() {
+  try {
+    const res = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
+    return res.length > 0 ? res[0].values.map(r => r[0]) : [];
+  } catch { return []; }
+}
+
+function getTableInfo(table) {
+  try {
+    const res = db.exec(`PRAGMA table_info("${table}")`);
+    if (res.length === 0) return [];
+    return res[0].values.map(r => ({
+      cid: r[0], name: r[1], type: r[2], notnull: r[3], dflt_value: r[4], pk: r[5]
+    }));
+  } catch { return []; }
+}
+
+function getForeignKeys(table) {
+  try {
+    const res = db.exec(`PRAGMA foreign_key_list("${table}")`);
+    if (res.length === 0) return [];
+    return res[0].values.map(r => ({
+      table: r[2], from: r[3], to: r[4]
+    }));
+  } catch { return []; }
+}
+
+function getIndexes(table) {
+  try {
+    const idxRes = db.exec(`PRAGMA index_list("${table}")`);
+    if (idxRes.length === 0) return [];
+    const indexes = [];
+    for (const row of idxRes[0].values) {
+      const name = row[1];
+      const unique = row[2] === 1;
+      const colRes = db.exec(`PRAGMA index_info("${name}")`);
+      const columns = colRes.length > 0 ? colRes[0].values.map(c => c[2]) : [];
+      indexes.push({ name, unique, columns });
+    }
+    return indexes;
+  } catch { return []; }
+}
+
+// Render detailed error
+let errorCounter = 0;
+
+function renderError(message, stmt, stmtIndex, totalStmts) {
+  const hint = getErrorHint(message, stmt);
+  const location = stmtIndex && totalStmts > 1
+    ? `Requête ${stmtIndex}/${totalStmts}`
+    : `Requête`;
+  const errorId = `error-${++errorCounter}`;
+
+  let html = `<div class="msg error fade-in" id="${errorId}">`;
+  html += `<div class="error-header"><span>✕</span> Erreur — ${location}</div>`;
+  html += `<div class="error-reason">${escapeHtml(message)}</div>`;
+  html += `<div class="error-source">${escapeHtml(stmt)}</div>`;
+  if (hint) {
+    html += `<div class="error-hint">💡 ${hint}</div>`;
+  }
+  html += `<div class="error-actions">`;
+  html += `<button class="btn-fix" onclick="requestAIFix('${errorId}', ${JSON.stringify(escapeHtml(message)).replace(/'/g, "\\'")})" id="btn-${errorId}">✨ Corriger avec IA</button>`;
+  html += `</div>`;
+  html += `</div>`;
+
+  // Store error context for AI fix
+  if (!window._errorContexts) window._errorContexts = {};
+  window._errorContexts[errorId] = { message, stmt, allStatements: window._lastExecutedSQL || stmt };
+
+  return html;
+}
+
+function getAllCurrentStatements() {
+  return document.getElementById('sql-editor').value.trim();
+}
+
+// Provide helpful hints based on common SQL errors
+function getErrorHint(message, stmt) {
+  const msg = message.toLowerCase();
+  const sql = stmt.toUpperCase();
+
+  if (msg.includes('no such table'))  {
+    const match = message.match(/no such table:\s*(\w+)/i);
+    return match
+      ? `La table « ${match[1]} » n'existe pas. Avez-vous exécuté le CREATE TABLE correspondant ?`
+      : `La table référencée n'existe pas. Créez-la d'abord avec CREATE TABLE.`;
+  }
+  if (msg.includes('already exists')) {
+    return `Cette table existe déjà. Utilisez DROP TABLE avant de la recréer, ou CREATE TABLE IF NOT EXISTS.`;
+  }
+  if (msg.includes('unique constraint failed')) {
+    const match = message.match(/UNIQUE constraint failed:\s*(.+)/i);
+    return match
+      ? `La valeur pour « ${match[1]} » existe déjà. Les colonnes UNIQUE/PK ne peuvent pas avoir de doublons.`
+      : `Une contrainte d'unicité est violée — la valeur existe déjà.`;
+  }
+  if (msg.includes('not null constraint failed')) {
+    const match = message.match(/NOT NULL constraint failed:\s*(.+)/i);
+    return match
+      ? `La colonne « ${match[1]} » est NOT NULL et aucune valeur n'a été fournie.`
+      : `Une colonne NOT NULL n'a pas reçu de valeur.`;
+  }
+  if (msg.includes('check constraint failed')) {
+    return `Une contrainte CHECK a été violée. Vérifiez que les valeurs respectent les conditions définies.`;
+  }
+  if (msg.includes('foreign key constraint failed')) {
+    return `Contrainte de clé étrangère violée. La valeur référencée n'existe pas dans la table parente. Assurez-vous que PRAGMA foreign_keys = ON est activé.`;
+  }
+  if (msg.includes('near') && msg.includes('syntax error')) {
+    const match = message.match(/near "(.+?)"/i);
+    return match
+      ? `Erreur de syntaxe près de « ${match[1]} ». Vérifiez la ponctuation, les virgules, et les parenthèses autour de ce mot.`
+      : `Erreur de syntaxe. Vérifiez les virgules, parenthèses et mots-clés SQL.`;
+  }
+  if (msg.includes('no such column')) {
+    const match = message.match(/no such column:\s*(.+)/i);
+    return match
+      ? `La colonne « ${match[1].trim()} » n'existe pas dans cette table. Vérifiez l'orthographe ou consultez le schéma.`
+      : `Colonne introuvable. Consultez l'onglet Schéma pour voir les colonnes disponibles.`;
+  }
+  if (msg.includes('datatype mismatch')) {
+    return `Type de données incompatible. Vérifiez que les valeurs correspondent au type attendu de la colonne.`;
+  }
+  if (msg.includes('table') && msg.includes('has no column named')) {
+    const match = message.match(/has no column named\s+(\w+)/i);
+    return match
+      ? `La colonne « ${match[1]} » n'existe pas dans cette table. Vérifiez le nom dans votre CREATE TABLE.`
+      : `Nom de colonne invalide. Vérifiez votre structure de table.`;
+  }
+  if (msg.includes('ambiguous column name')) {
+    return `Ce nom de colonne existe dans plusieurs tables du JOIN. Précisez avec le nom de table : table.colonne`;
+  }
+  if (sql.includes('INSERT') && msg.includes('values')) {
+    return `Le nombre de valeurs ne correspond pas au nombre de colonnes. Vérifiez votre INSERT.`;
+  }
+
+  return null;
+}
+
+// AI-powered SQL correction
+async function requestAIFix(errorId, _unused) {
+  const ctx = window._errorContexts?.[errorId];
+  if (!ctx) return;
+
+  const btn = document.getElementById(`btn-${errorId}`);
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Analyse en cours...';
+  }
+
+  // Build schema context
+  let schemaContext = '';
+  try {
+    const tables = getTableList();
+    for (const table of tables) {
+      const info = getTableInfo(table);
+      const fks = getForeignKeys(table);
+      schemaContext += `\nTable ${table}:\n`;
+      for (const col of info) {
+        let extra = [];
+        if (col.pk) extra.push('PRIMARY KEY');
+        if (col.notnull) extra.push('NOT NULL');
+        if (col.dflt_value !== null) extra.push(`DEFAULT ${col.dflt_value}`);
+        const fk = fks.find(f => f.from === col.name);
+        if (fk) extra.push(`FK → ${fk.table}(${fk.to})`);
+        schemaContext += `  ${col.name} ${col.type || 'ANY'}${extra.length ? ' [' + extra.join(', ') + ']' : ''}\n`;
+      }
+    }
+  } catch(e) {}
+
+  const prompt = `Tu es un expert SQL (SQLite). L'utilisateur a une erreur SQL. Corrige UNIQUEMENT la requête fautive.
+
+${schemaContext ? 'Schéma actuel de la base de données :' + schemaContext : 'Aucune table existante.'}
+
+Code SQL complet de l'utilisateur :
+\`\`\`sql
+${ctx.allStatements}
+\`\`\`
+
+Requête qui a causé l'erreur :
+\`\`\`sql
+${ctx.stmt}
+\`\`\`
+
+Message d'erreur SQLite : ${ctx.message}
+
+Réponds UNIQUEMENT en JSON valide, sans backticks, sans texte autour. Format exact :
+{"corrected_sql": "LA REQUETE CORRIGEE ICI", "explanation": "Explication courte en français de ce qui a été corrigé"}
+
+IMPORTANT :
+- Ne corrige que la requête fautive, pas toutes les requêtes
+- Si le problème est une table manquante ou des données manquantes, fournis le CREATE TABLE ou INSERT nécessaire en plus
+- Garde le même style et formatage que l'original`;
+
+  try {
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 1000,
+        messages: [{ role: "user", content: prompt }]
+      })
+    });
+
+    const data = await response.json();
+    const text = data.content?.map(b => b.text || '').join('') || '';
+    const clean = text.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(clean);
+
+    if (parsed.corrected_sql) {
+      renderCorrection(errorId, parsed.corrected_sql, parsed.explanation || '');
+    } else {
+      throw new Error('Réponse invalide');
+    }
+  } catch (err) {
+    console.error('AI fix error:', err);
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '✕ Erreur — Réessayer';
+      btn.classList.add('btn-fix');
+    }
+  }
+}
+
+function renderCorrection(errorId, correctedSQL, explanation) {
+  const errorDiv = document.getElementById(errorId);
+  if (!errorDiv) return;
+
+  // Remove the fix button
+  const actionsDiv = errorDiv.querySelector('.error-actions');
+  if (actionsDiv) actionsDiv.remove();
+
+  // Create correction block after the error
+  const correctionDiv = document.createElement('div');
+  correctionDiv.className = 'correction-block';
+
+  const fixId = `fix-${errorId}`;
+
+  correctionDiv.innerHTML = `
+    <div class="correction-header">
+      <span class="correction-label">✨ Correction proposée</span>
+      <div class="correction-actions">
+        <button class="btn-copy-fix" onclick="copyFix('${fixId}')">Copier</button>
+        <button class="btn-apply" onclick="applyFix('${fixId}')">↑ Appliquer dans l'éditeur</button>
+      </div>
+    </div>
+    <div class="correction-code" id="${fixId}">${escapeHtml(correctedSQL)}</div>
+    ${explanation ? `<div class="correction-explanation">💡 ${escapeHtml(explanation)}</div>` : ''}
+  `;
+
+  errorDiv.after(correctionDiv);
+
+  // Store corrected SQL for apply/copy
+  if (!window._corrections) window._corrections = {};
+  window._corrections[fixId] = correctedSQL;
+}
+
+function applyFix(fixId) {
+  const sql = window._corrections?.[fixId];
+  if (!sql) return;
+  document.getElementById('sql-editor').value = sql;
+  document.getElementById('sql-editor').focus();
+  // Flash the editor briefly
+  const editor = document.getElementById('sql-editor');
+  editor.style.boxShadow = 'inset 0 0 30px rgba(129, 140, 248, 0.15)';
+  setTimeout(() => { editor.style.boxShadow = 'none'; }, 600);
+}
+
+function copyFix(fixId) {
+  const sql = window._corrections?.[fixId];
+  if (!sql) return;
+  navigator.clipboard.writeText(sql).then(() => {
+    const btn = document.querySelector(`[onclick="copyFix('${fixId}')"]`);
+    if (btn) {
+      const orig = btn.textContent;
+      btn.textContent = '✓ Copié';
+      setTimeout(() => { btn.textContent = orig; }, 1500);
+    }
+  });
+}
+
+// Utilities
+function updateStatus(text, isError) {
+  document.getElementById('status-dot').className = isError ? 'status-dot error' : 'status-dot';
+  document.getElementById('status-text').textContent = text;
+}
+
+function showError(msg) {
+  document.getElementById('output').innerHTML = `<div class="msg error fade-in"><span class="msg-icon">✕</span><span>${escapeHtml(msg)}</span></div>`;
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function clearEditor() {
+  document.getElementById('sql-editor').value = '';
+  document.getElementById('sql-editor').focus();
+}
+
+function resetDB() {
+  if (db) db.close();
+  initDB().then(() => {
+    document.getElementById('output').innerHTML = `<div class="msg info fade-in"><span class="msg-icon">↺</span><span>Base de données réinitialisée.</span></div>`;
+  });
+}
+
+// Keyboard shortcut
+document.getElementById('sql-editor').addEventListener('keydown', (e) => {
+  // Ctrl+Enter or Cmd+Enter
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    e.preventDefault();
+    executeSQL();
+  }
+  // Tab for indentation
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    const start = e.target.selectionStart;
+    const end = e.target.selectionEnd;
+    e.target.value = e.target.value.substring(0, start) + '  ' + e.target.value.substring(end);
+    e.target.selectionStart = e.target.selectionEnd = start + 2;
+  }
+});
+
+// Examples
+const examples = {
+  create: `CREATE TABLE etudiants (
+  id int IDENTITY(1,1) PRIMARY KEY,
+  nom nvarchar(100) NOT NULL,
+  prenom nvarchar(100) NOT NULL,
+  email nvarchar(100) UNIQUE NOT NULL,
+  date_inscription datetime DEFAULT GETDATE()
+)
+
+CREATE TABLE cours (
+  id int IDENTITY(1,1) PRIMARY KEY,
+  code nvarchar(20) UNIQUE NOT NULL,
+  nom nvarchar(100) NOT NULL,
+  credits int NOT NULL CHECK(credits > 0)
+)
+
+CREATE TABLE inscriptions (
+  id int IDENTITY(1,1) PRIMARY KEY,
+  etudiant_id int NOT NULL,
+  cours_id int NOT NULL,
+  note float CHECK(note >= 0 AND note <= 100),
+  CONSTRAINT fk_etudiant FOREIGN KEY(etudiant_id) REFERENCES etudiants(id),
+  CONSTRAINT fk_cours FOREIGN KEY(cours_id) REFERENCES cours(id),
+  CONSTRAINT uq_inscription UNIQUE(etudiant_id, cours_id)
+)`,
+
+  insert: `-- D'abord créer les tables (cliquez "Démo complète" ou "CREATE TABLE" avant)
+
+INSERT INTO etudiants (nom, prenom, email) VALUES
+  (N'Tremblay', N'Marie', N'marie.t@college.ca');
+INSERT INTO etudiants (nom, prenom, email) VALUES
+  (N'Gagnon', N'Pierre', N'pierre.g@college.ca');
+INSERT INTO etudiants (nom, prenom, email) VALUES
+  (N'Roy', N'Sophie', N'sophie.r@college.ca');
+
+INSERT INTO cours (code, nom, credits) VALUES
+  ('NET101', N'Réseaux I', 3);
+INSERT INTO cours (code, nom, credits) VALUES
+  ('SEC201', N'Cybersécurité', 4);
+INSERT INTO cours (code, nom, credits) VALUES
+  ('LIN101', N'Linux Admin', 3);
+
+INSERT INTO inscriptions (etudiant_id, cours_id, note) VALUES (1, 1, 92);
+INSERT INTO inscriptions (etudiant_id, cours_id, note) VALUES (1, 2, 88);
+INSERT INTO inscriptions (etudiant_id, cours_id, note) VALUES (1, 3, 95);
+INSERT INTO inscriptions (etudiant_id, cours_id, note) VALUES (2, 1, 78);
+INSERT INTO inscriptions (etudiant_id, cours_id, note) VALUES (2, 3, 82);
+INSERT INTO inscriptions (etudiant_id, cours_id, note) VALUES (3, 2, 91);
+INSERT INTO inscriptions (etudiant_id, cours_id, note) VALUES (3, 3, 87)`,
+
+  select: `-- Assurez-vous d'avoir des données (cliquez "Démo complète" d'abord)
+
+-- Top 5 meilleures notes
+SELECT TOP 5
+  e.prenom + ' ' + e.nom AS etudiant,
+  c.code,
+  c.nom AS cours,
+  i.note
+FROM inscriptions i
+JOIN etudiants e ON i.etudiant_id = e.id
+JOIN cours c ON i.cours_id = c.id
+ORDER BY i.note DESC;
+
+-- Moyenne par étudiant avec ISNULL
+SELECT
+  e.prenom + ' ' + e.nom AS etudiant,
+  ROUND(AVG(i.note), 1) AS moyenne,
+  COUNT(i.cours_id) AS nb_cours,
+  ISNULL(CAST(ROUND(AVG(i.note), 1) AS nvarchar), 'N/A') AS moyenne_txt
+FROM etudiants e
+LEFT JOIN inscriptions i ON e.id = i.etudiant_id
+GROUP BY e.id, e.prenom, e.nom
+ORDER BY moyenne DESC`,
+
+  full: `-- === DÉMO COMPLÈTE (T-SQL) ===
+
+CREATE TABLE etudiants (
+  id int IDENTITY(1,1) PRIMARY KEY,
+  nom nvarchar(100) NOT NULL,
+  prenom nvarchar(100) NOT NULL,
+  email nvarchar(100) UNIQUE NOT NULL,
+  date_inscription datetime DEFAULT GETDATE()
+);
+
+CREATE TABLE cours (
+  id int IDENTITY(1,1) PRIMARY KEY,
+  code nvarchar(20) UNIQUE NOT NULL,
+  nom nvarchar(100) NOT NULL,
+  credits int NOT NULL CHECK(credits > 0)
+);
+
+CREATE TABLE inscriptions (
+  id int IDENTITY(1,1) PRIMARY KEY,
+  etudiant_id int NOT NULL,
+  cours_id int NOT NULL,
+  note float CHECK(note >= 0 AND note <= 100),
+  CONSTRAINT fk_etudiant FOREIGN KEY(etudiant_id) REFERENCES etudiants(id),
+  CONSTRAINT fk_cours FOREIGN KEY(cours_id) REFERENCES cours(id),
+  CONSTRAINT uq_inscription UNIQUE(etudiant_id, cours_id)
+);
+
+INSERT INTO etudiants (nom, prenom, email) VALUES
+  (N'Tremblay', N'Marie', N'marie.t@college.ca'),
+  (N'Gagnon', N'Pierre', N'pierre.g@college.ca'),
+  (N'Roy', N'Sophie', N'sophie.r@college.ca');
+
+INSERT INTO cours (code, nom, credits) VALUES
+  ('NET101', N'Réseaux I', 3),
+  ('SEC201', N'Cybersécurité', 4),
+  ('LIN101', N'Linux Admin', 3);
+
+INSERT INTO inscriptions (etudiant_id, cours_id, note) VALUES
+  (1, 1, 92), (1, 2, 88), (1, 3, 95),
+  (2, 1, 78), (2, 3, 82),
+  (3, 2, 91), (3, 3, 87);
+
+-- Vérification avec syntaxe T-SQL
+SELECT TOP 10
+  e.prenom + ' ' + e.nom AS etudiant,
+  c.code,
+  c.nom AS cours,
+  i.note
+FROM inscriptions i
+JOIN etudiants e ON i.etudiant_id = e.id
+JOIN cours c ON i.cours_id = c.id
+ORDER BY e.nom, c.code`
+};
+
+function loadExample(key) {
+  document.getElementById('sql-editor').value = examples[key];
+  document.getElementById('sql-editor').focus();
+}
+</script>
+</body>
+</html>
